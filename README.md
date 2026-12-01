@@ -51,7 +51,7 @@ Low-latency polyphonic terminal audio synthesizer and live FFT spectrum visualiz
 | `5` | **White Noise** | Flat-spectrum noise via zero-syscall Xorshift32 PRNG |
 | `[` / `]` | **Filter Cutoff** | Sweeps the master low-pass filter cutoff down / up |
 | `-` / `=` | **Master Gain** | Decreases / increases master output volume (`5%` – `150%`) |
-| `Q` / `Esc` | **Quit** | Stops threads cleanly and restores terminal state |
+| `Q` / `Esc` / `Ctrl+C` | **Quit** | Stops threads cleanly and restores terminal state |
 
 ## System Architecture
 
@@ -129,6 +129,7 @@ Always build and run in `--release` mode to ensure DSP math and FFT passes are f
 git clone https://github.com/tahaenasraoui-debug/rusty-synth.git
 cd rusty-synth
 cargo run --release
+cargo run --release -- --help
 ```
 
 ## Project Structure
