@@ -448,22 +448,44 @@ fn draw_keyboard_and_controls(frame: &mut Frame, area: Rect, active_notes: &[u8]
     }
 
     let controls_line_1 = Line::from(key_spans);
-    let controls_line_2 = Line::from(vec![
-        Span::styled(" Waveforms: ", Style::default().fg(Color::Gray)),
-        Span::styled(
-            "[1] Sine  [2] Square  [3] Sawtooth  [4] Triangle  [5] White Noise",
-            Style::default().fg(Color::Cyan),
-        ),
-    ]);
-    let controls_line_3 = Line::from(vec![
-        Span::styled(" Controls:  ", Style::default().fg(Color::Gray)),
-        Span::styled("[ / ]", Style::default().fg(Color::Yellow)),
-        Span::raw(" Filter Cutoff   "),
-        Span::styled("- / =", Style::default().fg(Color::Green)),
-        Span::raw(" Master Gain   "),
-        Span::styled("Q / Esc", Style::default().fg(Color::Red)),
-        Span::raw(" Quit"),
-    ]);
+    let controls_line_2 = if compact {
+        Line::from(vec![
+            Span::styled("Wave: ", Style::default().fg(Color::Gray)),
+            Span::styled(
+                "[1]Sine [2]Square [3]Sawtooth [4]Triangle [5]White Noise",
+                Style::default().fg(Color::Cyan),
+            ),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled(" Waveforms: ", Style::default().fg(Color::Gray)),
+            Span::styled(
+                "[1] Sine  [2] Square  [3] Sawtooth  [4] Triangle  [5] White Noise",
+                Style::default().fg(Color::Cyan),
+            ),
+        ])
+    };
+    let controls_line_3 = if compact {
+        Line::from(vec![
+            Span::styled("Ctrl: ", Style::default().fg(Color::Gray)),
+            Span::styled("[/]", Style::default().fg(Color::Yellow)),
+            Span::raw(" Cutoff  "),
+            Span::styled("-/=", Style::default().fg(Color::Green)),
+            Span::raw(" Gain  "),
+            Span::styled("Q/Esc", Style::default().fg(Color::Red)),
+            Span::raw(" Quit"),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled(" Controls:  ", Style::default().fg(Color::Gray)),
+            Span::styled("[ / ]", Style::default().fg(Color::Yellow)),
+            Span::raw(" Filter Cutoff   "),
+            Span::styled("- / =", Style::default().fg(Color::Green)),
+            Span::raw(" Master Gain   "),
+            Span::styled("Q / Esc", Style::default().fg(Color::Red)),
+            Span::raw(" Quit"),
+        ])
+    };
 
     let paragraph = Paragraph::new(vec![controls_line_1, controls_line_2, controls_line_3]).block(
         Block::default()
@@ -556,6 +578,10 @@ mod tests {
                 assert!(
                     content.contains("ALSA"),
                     "missing error text at {width}x{height}"
+                );
+                assert!(
+                    content.contains("White Noise"),
+                    "waveform footer clipped at {width}x{height}"
                 );
             }
         }
