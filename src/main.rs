@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use crossbeam_channel::bounded;
 use crossterm::cursor::Show;
 use crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind,
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
@@ -114,7 +114,57 @@ fn char_to_midi(c: char) -> Option<u8> {
         .find_map(|(k, midi, _)| if *k == lower { Some(*midi) } else { None })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CliAction {
+    Run,
+    Help,
+    Version,
+}
+
+fn parse_cli_args<I, S>(args: I) -> Result<CliAction>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut iter = args.into_iter();
+    let _bin = iter.next();
+    match iter.next() {
+        None => Ok(CliAction::Run),
+        Some(arg) => match arg.as_ref() {
+            "-h" | "--help" => Ok(CliAction::Help),
+            "-V" | "--version" => Ok(CliAction::Version),
+            other => {
+                bail!("unknown argument '{other}'. Run with --help for usage and keybindings.")
+            }
+        },
+    }
+}
+
+fn print_help() {
+    println!(
+        "{name} {version} — {desc}\n\n\
+         USAGE:\n  {name} [OPTION]\n\n\
+         OPTIONS:\n  -h, --help       Show keybindings and exit\n  -V, --version    Show version and exit\n\n\
+         KEYBINDINGS:\n  A W S E D F T G Y H U J K   Play C4..C5 chromatic notes\n  1..5                        Waveform (Sine, Square, Sawtooth, Triangle, White Noise)\n  [ / ]                       Filter cutoff down / up\n  - / =                       Master gain down / up\n  Q, Esc, Ctrl+C              Quit and restore terminal",
+        name = env!("CARGO_PKG_NAME"),
+        version = env!("CARGO_PKG_VERSION"),
+        desc = env!("CARGO_PKG_DESCRIPTION"),
+    );
+}
+
 fn main() -> Result<()> {
+    match parse_cli_args(std::env::args())? {
+        CliAction::Help => {
+            print_help();
+            return Ok(());
+        }
+        CliAction::Version => {
+            println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        CliAction::Run => {}
+    }
+
     let shared = Arc::new(SharedSynthState::new());
     let (cmd_tx, cmd_rx) = bounded::<AudioCommand>(128);
     let (viz_frame_tx, viz_frame_rx) = bounded(16);
@@ -213,6 +263,10 @@ fn run_app<B: ratatui::backend::Backend>(
             if let Event::Key(key) = event::read()? {
                 match key.code {
                     KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('Q') => {
+                        shared.running.store(false, Ordering::Relaxed);
+                        break;
+                    }
+                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                         shared.running.store(false, Ordering::Relaxed);
                         break;
                     }
@@ -325,5 +379,23 @@ mod tests {
         handle_piano_key(60, KeyEventKind::Release, t1, &mut active_notes, &cmd_tx);
         assert!(!active_notes.contains_key(&60));
         assert!(matches!(cmd_rx.try_recv(), Ok(AudioCommand::NoteOff(60))));
+    }
+
+    #[test]
+    fn parse_cli_args_handles_help_version_and_unknown_flags() {
+        assert_eq!(parse_cli_args(["rusty-synth"]).unwrap(), CliAction::Run);
+        assert_eq!(
+            parse_cli_args(["rusty-synth", "--help"]).unwrap(),
+            CliAction::Help
+        );
+        assert_eq!(
+            parse_cli_args(["rusty-synth", "-h"]).unwrap(),
+            CliAction::Help
+        );
+        assert_eq!(
+            parse_cli_args(["rusty-synth", "--version"]).unwrap(),
+            CliAction::Version
+        );
+        assert!(parse_cli_args(["rusty-synth", "--bogus"]).is_err());
     }
 }
